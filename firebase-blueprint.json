@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "SchoolRecord": {
+      "title": "SchoolRecord",
+      "description": "Operational school administration record stored in Firestore with strict school scoping and audit timestamps.",
+      "type": "object",
+      "properties": {
+        "schoolId": {
+          "type": "string",
+          "pattern": "^sddk04$",
+          "minLength": 6,
+          "maxLength": 16
+        },
+        "recordKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "payload": {
+          "type": "object"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["schoolId", "recordKey", "payload", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "School user account with PII isolated to owner and administrators.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "pattern": "^sddk04$", "maxLength": 16 },
+        "recordKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "roleCode": {
+          "type": "string",
+          "enum": ["admin", "kepala_sekolah", "guru", "guru_mapel", "staf"]
+        },
+        "isActive": { "type": "integer" },
+        "payload": { "type": "object" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "recordKey", "uid", "email", "roleCode", "isActive", "payload", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StaffAuthRecord": {
+      "title": "StaffAuthRecord",
+      "description": "Trusted staff authorization record keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "pattern": "^sddk04$", "maxLength": 16 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "roleCode": {
+          "type": "string",
+          "enum": ["admin", "kepala_sekolah", "guru", "guru_mapel", "staf"]
+        },
+        "isActive": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "uid", "email", "roleCode", "isActive", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "StaffEmailAllowlist": {
+      "title": "StaffEmailAllowlist",
+      "description": "Trusted pre-registered staff email record for first-login verification.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "pattern": "^sddk04$", "maxLength": 16 },
+        "email": { "type": "string", "maxLength": 200 },
+        "roleCode": {
+          "type": "string",
+          "enum": ["admin", "kepala_sekolah", "guru", "guru_mapel", "staf"]
+        },
+        "isActive": { "type": "boolean" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "email", "roleCode", "isActive", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "PrivateDraftRecord": {
+      "title": "PrivateDraftRecord",
+      "description": "Owner-scoped private teacher document or folder.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "pattern": "^sddk04$", "maxLength": 16 },
+        "recordKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "payload": { "type": "object" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "recordKey", "ownerUid", "payload", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "ConnectionProbe": {
+      "title": "ConnectionProbe",
+      "description": "Health probe document for Firestore connectivity validation.",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/school_meta/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "School bootstrap and metadata" },
+    "/school_staff_auth/{uid}": { "schema": { "$ref": "#/entities/StaffAuthRecord" }, "description": "Active school staff UID authorization map" },
+    "/school_staff_emails/{emailId}": { "schema": { "$ref": "#/entities/StaffEmailAllowlist" }, "description": "Pre-registered school staff email allowlist" },
+    "/users/{docId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "School user accounts with PII isolation" },
+    "/school_settings/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "School profile and settings" },
+    "/academic_years/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Academic years" },
+    "/classes/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "School classes" },
+    "/subjects/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Curriculum subjects" },
+    "/teachers_staff/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Teachers and staff directory" },
+    "/teacher_subject_assignments/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Subject teacher class assignments" },
+    "/students/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Student records" },
+    "/daily_attendance_sessions/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Daily class attendance sessions" },
+    "/subject_attendance_docs/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Subject student attendance sheets" },
+    "/subject_teacher_meetings/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Subject teacher meeting logs" },
+    "/subject_student_sessions/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Subject student attendance sessions" },
+    "/custom_templates/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Custom attendance templates" },
+    "/custom_sheets/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Custom attendance sheets" },
+    "/holidays/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "School holidays calendar" },
+    "/archives/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Digital archives" },
+    "/incoming_letters/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Incoming letters" },
+    "/outgoing_letters/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Outgoing letters" },
+    "/letter_templates/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Official letter templates" },
+    "/letterheads/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Letterhead configurations" },
+    "/leger_sheets/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Class leger grade sheets" },
+    "/signature_settings/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Signature print configurations" },
+    "/print_templates/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Print layout templates" },
+    "/roles_permissions/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Role permission definitions" },
+    "/activity_logs/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Audit activity logs" },
+    "/backups/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Backup snapshots metadata" },
+    "/private_draft_folders/{docId}": { "schema": { "$ref": "#/entities/PrivateDraftRecord" }, "description": "Owner-isolated teacher draft folders" },
+    "/private_draft_files/{docId}": { "schema": { "$ref": "#/entities/PrivateDraftRecord" }, "description": "Owner-isolated teacher draft files" },
+    "/kumer_grade_sheets/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Kurikulum Merdeka grade sheets" },
+    "/notifications/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "User notifications" },
+    "/file_collection_requests/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Admin file collection requests" },
+    "/file_collection_submissions/{docId}": { "schema": { "$ref": "#/entities/SchoolRecord" }, "description": "Teacher file collection submissions" },
+    "/test/{docId}": { "schema": { "$ref": "#/entities/ConnectionProbe" }, "description": "Firestore connectivity check" }
+  }
+}

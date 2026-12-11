@@ -1,0 +1,321 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(emailKey) {
+      return emailKey is string &&
+        emailKey.size() >= 3 &&
+        emailKey.size() <= 128 &&
+        emailKey.matches('^[a-z0-9._+-]+@[a-z0-9.-]+\\.[a-z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'promptfarel@gmail.com',
+          'farel.badut@gmail.com',
+          'chansography@gmail.com',
+          'chansphotograper162@gmail.com',
+          'dyahlimah@gmail.com'
+        ];
+    }
+
+    function isSchoolAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/school_staff_auth/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/school_staff_auth/$(request.auth.uid)).data.roleCode == 'admin' &&
+        get(/databases/$(database)/documents/school_staff_auth/$(request.auth.uid)).data.isActive == true
+      );
+    }
+
+    function isSchoolStaff() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && (
+          (
+            exists(/databases/$(database)/documents/school_staff_auth/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/school_staff_auth/$(request.auth.uid)).data.isActive == true
+          ) ||
+          (
+            request.auth.token.email is string &&
+            exists(/databases/$(database)/documents/school_staff_emails/$(request.auth.token.email.lower())) &&
+            get(/databases/$(database)/documents/school_staff_emails/$(request.auth.token.email.lower())).data.isActive == true
+          )
+        )
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidSchoolRecord(data) {
+      return data.keys().hasAll(['schoolId', 'recordKey', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolId', 'recordKey', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.schoolId is string && data.schoolId == 'sddk04' &&
+        data.recordKey is string && data.recordKey.size() >= 1 && data.recordKey.size() <= 128 &&
+        data.payload is map &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserRecord(data) {
+      return data.keys().hasAll(['schoolId', 'recordKey', 'uid', 'email', 'roleCode', 'isActive', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolId', 'recordKey', 'uid', 'email', 'roleCode', 'isActive', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.schoolId is string && data.schoolId == 'sddk04' &&
+        data.recordKey is string && data.recordKey.size() >= 1 && data.recordKey.size() <= 128 &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.roleCode is string && data.roleCode in ['admin', 'kepala_sekolah', 'guru', 'guru_mapel', 'staf'] &&
+        data.isActive is int && data.isActive in [0, 1] &&
+        data.payload is map &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffAuthRecord(data) {
+      return data.keys().hasAll(['schoolId', 'uid', 'email', 'roleCode', 'isActive', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolId', 'uid', 'email', 'roleCode', 'isActive', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.schoolId is string && data.schoolId == 'sddk04' &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.roleCode is string && data.roleCode in ['admin', 'kepala_sekolah', 'guru', 'guru_mapel', 'staf'] &&
+        data.isActive is bool &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStaffEmailRecord(data) {
+      return data.keys().hasAll(['schoolId', 'email', 'roleCode', 'isActive', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolId', 'email', 'roleCode', 'isActive', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.schoolId is string && data.schoolId == 'sddk04' &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 128 &&
+        data.roleCode is string && data.roleCode in ['admin', 'kepala_sekolah', 'guru', 'guru_mapel', 'staf'] &&
+        data.isActive is bool &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateDraft(data) {
+      return data.keys().hasAll(['schoolId', 'recordKey', 'ownerUid', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolId', 'recordKey', 'ownerUid', 'payload', 'updatedByUid', 'createdAt', 'updatedAt']) &&
+        data.schoolId is string && data.schoolId == 'sddk04' &&
+        data.recordKey is string && data.recordKey.size() >= 1 && data.recordKey.size() <= 128 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.payload is map &&
+        data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Connection Health Probe
+    match /test/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+    }
+
+    // 5. School Bootstrap Metadata (Admin write, Staff read)
+    match /school_meta/{docId} {
+      allow get: if isSchoolStaff() && isValidId(docId);
+      allow list: if isSchoolStaff() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+    }
+
+    // 6. Staff Authorization & Email Allowlists
+    match /school_staff_auth/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isSchoolAdmin());
+      allow list: if isSchoolAdmin() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolAdmin() && isValidId(uid) && isValidStaffAuthRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(uid) && isValidStaffAuthRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'roleCode', 'isActive', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidId(uid);
+    }
+
+    match /school_staff_emails/{emailId} {
+      allow get: if isVerifiedUser() && isValidEmailKey(emailId) &&
+        ((request.auth.token.email is string && request.auth.token.email.lower() == emailId) || isSchoolAdmin());
+      allow list: if isSchoolAdmin() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolAdmin() && isValidEmailKey(emailId) && isValidStaffEmailRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidEmailKey(emailId) && isValidStaffEmailRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['roleCode', 'isActive', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidEmailKey(emailId);
+    }
+
+    // 7. Users Collection (PII Isolation: Owner or Admin only)
+    match /users/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (existing().uid == request.auth.uid || isSchoolAdmin());
+      allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isSchoolAdmin());
+      allow create: if isSchoolAdmin() && isValidId(docId) && isValidUserRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(docId) && isValidUserRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'email', 'roleCode', 'isActive', 'payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidId(docId);
+    }
+
+    // 8. Admin-Only Configuration, System & Audit Tables
+    match /roles_permissions/{docId} {
+      allow get: if isSchoolStaff() && isValidId(docId);
+      allow list: if isSchoolStaff() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidId(docId);
+    }
+
+    match /backups/{docId} {
+      allow get: if isSchoolAdmin() && isValidId(docId);
+      allow list: if isSchoolAdmin() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidId(docId);
+    }
+
+    match /activity_logs/{docId} {
+      allow get: if isSchoolStaff() && isValidId(docId);
+      allow list: if isSchoolStaff() && existing().schoolId == 'sddk04';
+      allow create: if isSchoolStaff() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolAdmin() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolAdmin() && isValidId(docId);
+    }
+
+    // 9. Private Teacher Draft Folders & Files (Owner or Admin isolated)
+    match /private_draft_folders/{docId} {
+      allow get: if isSchoolStaff() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+      allow list: if isSchoolStaff() && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+      allow create: if isSchoolStaff() && isValidId(docId) && isValidPrivateDraft(incoming()) &&
+        (incoming().ownerUid == request.auth.uid || isSchoolAdmin()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolStaff() && isValidId(docId) && isValidPrivateDraft(incoming()) &&
+        (existing().ownerUid == request.auth.uid || isSchoolAdmin()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolStaff() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+    }
+
+    match /private_draft_files/{docId} {
+      allow get: if isSchoolStaff() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+      allow list: if isSchoolStaff() && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+      allow create: if isSchoolStaff() && isValidId(docId) && isValidPrivateDraft(incoming()) &&
+        (incoming().ownerUid == request.auth.uid || isSchoolAdmin()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSchoolStaff() && isValidId(docId) && isValidPrivateDraft(incoming()) &&
+        (existing().ownerUid == request.auth.uid || isSchoolAdmin()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+      allow delete: if isSchoolStaff() && isValidId(docId) && (existing().ownerUid == request.auth.uid || isSchoolAdmin());
+    }
+
+    // 10. Operational School Collections (Verified School Staff)
+    match /{collName}/{docId} {
+      allow get: if collName in [
+        'school_settings', 'academic_years', 'classes', 'subjects', 'teachers_staff',
+        'teacher_subject_assignments', 'students', 'daily_attendance_sessions',
+        'subject_attendance_docs', 'subject_teacher_meetings', 'subject_student_sessions',
+        'custom_templates', 'custom_sheets', 'holidays', 'archives', 'incoming_letters',
+        'outgoing_letters', 'letter_templates', 'letterheads', 'leger_sheets',
+        'signature_settings', 'print_templates', 'kumer_grade_sheets',
+        'notifications', 'file_collection_requests', 'file_collection_submissions'
+      ] && isSchoolStaff() && isValidId(docId);
+
+      allow list: if collName in [
+        'school_settings', 'academic_years', 'classes', 'subjects', 'teachers_staff',
+        'teacher_subject_assignments', 'students', 'daily_attendance_sessions',
+        'subject_attendance_docs', 'subject_teacher_meetings', 'subject_student_sessions',
+        'custom_templates', 'custom_sheets', 'holidays', 'archives', 'incoming_letters',
+        'outgoing_letters', 'letter_templates', 'letterheads', 'leger_sheets',
+        'signature_settings', 'print_templates', 'kumer_grade_sheets',
+        'notifications', 'file_collection_requests', 'file_collection_submissions'
+      ] && isSchoolStaff() && existing().schoolId == 'sddk04';
+
+      allow create: if collName in [
+        'school_settings', 'academic_years', 'classes', 'subjects', 'teachers_staff',
+        'teacher_subject_assignments', 'students', 'daily_attendance_sessions',
+        'subject_attendance_docs', 'subject_teacher_meetings', 'subject_student_sessions',
+        'custom_templates', 'custom_sheets', 'holidays', 'archives', 'incoming_letters',
+        'outgoing_letters', 'letter_templates', 'letterheads', 'leger_sheets',
+        'signature_settings', 'print_templates', 'kumer_grade_sheets',
+        'notifications', 'file_collection_requests', 'file_collection_submissions'
+      ] && isSchoolStaff() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+
+      allow update: if collName in [
+        'school_settings', 'academic_years', 'classes', 'subjects', 'teachers_staff',
+        'teacher_subject_assignments', 'students', 'daily_attendance_sessions',
+        'subject_attendance_docs', 'subject_teacher_meetings', 'subject_student_sessions',
+        'custom_templates', 'custom_sheets', 'holidays', 'archives', 'incoming_letters',
+        'outgoing_letters', 'letter_templates', 'letterheads', 'leger_sheets',
+        'signature_settings', 'print_templates', 'kumer_grade_sheets',
+        'notifications', 'file_collection_requests', 'file_collection_submissions'
+      ] && isSchoolStaff() && isValidId(docId) && isValidSchoolRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedByUid', 'updatedAt']);
+
+      allow delete: if collName in [
+        'school_settings', 'academic_years', 'classes', 'subjects', 'teachers_staff',
+        'teacher_subject_assignments', 'students', 'daily_attendance_sessions',
+        'subject_attendance_docs', 'subject_teacher_meetings', 'subject_student_sessions',
+        'custom_templates', 'custom_sheets', 'holidays', 'archives', 'incoming_letters',
+        'outgoing_letters', 'letter_templates', 'letterheads', 'leger_sheets',
+        'signature_settings', 'print_templates', 'kumer_grade_sheets',
+        'notifications', 'file_collection_requests', 'file_collection_submissions'
+      ] && isSchoolStaff() && isValidId(docId);
+    }
+  }
+}
